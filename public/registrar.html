@@ -1,0 +1,26 @@
+
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Registro</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"></head>
+<body class="container">
+<h1>Crear cuenta (cliente)</h1>
+<div class="mb-3"><label class="form-label">Nombre</label><input id="name" class="form-control"></div>
+<div class="mb-3"><label class="form-label">Email</label><input id="email" class="form-control" type="email"></div>
+<div class="mb-3"><label class="form-label">Contraseña</label><input id="pass" class="form-control" type="password"></div>
+<button id="btnReg" class="btn btn-success">Registrarme</button> <a class="btn btn-link" href="login.html">Ya tengo cuenta</a>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+<script src="js/common/init.js"></script>
+<script>
+btnReg.addEventListener('click', async()=>{
+  try{
+    const cred = await auth().createUserWithEmailAndPassword(email.value, pass.value);
+    await firebase.apps[0].firestore().collection('users').doc(cred.user.uid).set({
+      email: email.value, displayName: name.value||'', role: 'client',
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    alert('Cuenta creada'); location.href='login.html';
+  }catch(e){ alert(e.message); }
+});
+</script></body></html>

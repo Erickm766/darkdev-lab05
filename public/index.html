@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Catálogo</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f8f9fa; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    .navbar { background: white !important; box-shadow: 0 2px 4px rgba(0,0,0,0.08); }
+    .category-card { 
+      cursor: pointer; 
+      transition: all 0.3s ease;
+      border: 1px solid #e0e0e0;
+      background: white;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .category-card:hover { 
+      transform: translateY(-4px); 
+      box-shadow: 0 8px 16px rgba(0,0,0,0.1);
+      border-color: #007bff;
+    }
+    .category-card img { height: 160px; object-fit: cover; }
+    .product-card {
+      border: 1px solid #e0e0e0;
+      background: white;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+    }
+    .product-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+    .back-btn {
+      background: #6c757d;
+      color: white;
+      border: none;
+      padding: 8px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .back-btn:hover { background: #5a6268; }
+    h3 { font-weight: 600; color: #2c3e50; margin-bottom: 24px; }
+    .card-body { padding: 16px; }
+  </style>
+</head>
+<body class="container">
+  <nav class="navbar navbar-light mb-4 p-3">
+    <a class="navbar-brand fw-bold" href="index.html">Northwind</a>
+    <div>
+      <a id="adminLink" href="admin.html" class="btn btn-outline-secondary btn-sm d-none">Admin</a> 
+      <button class="btn btn-outline-danger btn-sm" onclick="signOut()">Salir</button>
+    </div>
+  </nav>
+
+  <div id="categoriesView">
+    <h3>Categorías</h3>
+    <div id="cats" class="row g-3"></div>
+  </div>
+
+  <div id="productsView" class="d-none">
+    <button class="back-btn mb-3" onclick="showCategories()">← Volver a categorías</button>
+    <h3 id="categoryTitle"></h3>
+    <div id="prods" class="row g-3"></div>
+  </div>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-storage-compat.js"></script>
+  <script src="js/common/init.js"></script>
+  <script src="js/common/auth.js"></script>
+  <script>
+    let allProducts = [];
+    let categories = [];
+
+    function showCategories() {
+      document.getElementById('categoriesView').classList.remove('d-none');
+      document.getElementById('productsView').classList.add('d-none');
+    }
+
+    function showProducts(categoryId, categoryName) {
+      const filtered = allProducts.filter(p => p.categoryId === categoryId);
+      
+      document.getElementById('categoriesView').classList.add('d-none');
+      document.getElementById('productsView').classList.remove('d-none');
+      document.getElementById('categoryTitle').textContent = categoryName;
+      
+      prods.innerHTML = filtered.map(p => 
+        `<div class="col-md-3">
+          <div class="card product-card">
+            <div class="card-body">
+              <b>${p.name}</b>
+              <div class="small text-muted mt-2">₡${(p.unitPrice||0).toFixed(2)}</div>
+            </div>
+          </div>
+        </div>`
+      ).join('') || '<div class="col-12"><p class="text-muted">No hay productos en esta categoría</p></div>';
+    }
+
+    requireAuth().then(async()=>{
+      const role = await getMyRole(); 
+      if(role==='admin') adminLink.classList.remove('d-none');
+      
+      const cSnap = await db().collection('categories').orderBy('name').get();
+      categories = cSnap.docs.map(d => ({id: d.data().id || d.id, ...d.data()}));
+      
+      cats.innerHTML = categories.map(c => {
+        const img = c.imageUrl ? `<img class="card-img-top" src="${c.imageUrl}">` : '';
+        return `<div class="col-md-3">
+          <div class="card category-card" onclick="showProducts(${c.id}, '${c.name}')">
+            ${img}
+            <div class="card-body">
+              <b>${c.name}</b>
+              <div class="small text-muted mt-1">${c.description||''}</div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      
+      const pSnap = await db().collection('products').orderBy('name').get();
+      allProducts = pSnap.docs.map(d => d.data());
+    });
+  </script>
+</body>
+</html>
