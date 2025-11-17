@@ -1,12 +1,100 @@
-
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Órdenes</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet"></head>
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Órdenes</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    .order-card { border: 1px solid #ddd; border-radius: 8px; background: white; margin-bottom: 20px; }
+    .order-header { background: #f8f9fa; padding: 15px; border-bottom: 2px solid #dee2e6; }
+    .order-details { padding: 15px; }
+    .detail-item { padding: 10px; border-bottom: 1px solid #f0f0f0; }
+    .detail-item:last-child { border-bottom: none; }
+    .total-section { background: #f8f9fa; padding: 15px; margin-top: 10px; border-radius: 4px; }
+  </style>
+</head>
 <body class="container">
-<h1>Órdenes</h1>
-<div id="list" class="row"></div>
-<a class="btn btn-link" href="admin.html">Volver</a>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<script src="js/common/init.js"></script><script src="js/common/auth.js"></script>
-<script src="js/orders/list.js"></script></body></html>
+  <h1 class="my-4">Órdenes</h1>
+  <div id="list"></div>
+  <a class="btn btn-link" href="admin.html">Volver</a>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="js/common/init.js"></script>
+  <script src="js/common/auth.js"></script>
+  <script>
+    requireAuth().then(async()=>{
+      if(await getMyRole()!=='admin') location.href='index.html';
+      
+      const ordersSnap = await db().collection('orders').orderBy('orderDate', 'desc').limit(50).get();
+      
+      list.innerHTML = ordersSnap.docs.map(doc => {
+        const o = doc.data();
+        
+        let detailsHTML = '';
+        let subtotal = 0;
+        
+        if(o.orderDetails && Array.isArray(o.orderDetails)) {
+          detailsHTML = o.orderDetails.map(d => {
+            const lineTotal = (d.unitPrice || 0) * (d.quantity || 0) * (1 - (d.discount || 0));
+            subtotal += lineTotal;
+            return `
+              <div class="detail-item">
+                <div class="row align-items-center">
+                  <div class="col-md-5"><strong>${d.productName || 'Producto #'+d.productId}</strong></div>
+                  <div class="col-md-2 text-center">${d.quantity} x ₡${(d.unitPrice||0).toFixed(2)}</div>
+                  <div class="col-md-2 text-center">${d.discount ? (d.discount*100).toFixed(0)+'% desc' : '-'}</div>
+                  <div class="col-md-3 text-end"><strong>₡${lineTotal.toFixed(2)}</strong></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const tax = subtotal * 0.13;
+        const total = subtotal + tax;
+
+        return `
+          <div class="order-card">
+            <div class="order-header">
+              <div class="row">
+                <div class="col-md-6">
+                  <h5>Orden #${o.orderId}</h5>
+                  <p class="mb-1"><strong>Cliente:</strong> ${o.customerName || o.customerId}</p>
+                  <p class="mb-0"><strong>Contacto:</strong> ${o.customerContact || 'N/A'}</p>
+                </div>
+                <div class="col-md-6 text-end">
+                  <p class="mb-1"><strong>Fecha:</strong> ${o.orderDate ? new Date(o.orderDate.seconds*1000).toLocaleDateString() : 'N/A'}</p>
+                  <p class="mb-1"><strong>Empleado:</strong> ${o.employeeName || 'ID: '+o.employeeId}</p>
+                  <p class="mb-0"><strong>Envío:</strong> ${o.shipVia || 'N/A'}</p>
+                </div>
+              </div>
+            </div>
+            <div class="order-details">
+              <h6 class="mb-3">Detalle de productos:</h6>
+              ${detailsHTML || '<p class="text-muted">Sin detalles</p>'}
+              
+              <div class="total-section">
+                <div class="row">
+                  <div class="col-md-8 text-end"><strong>Subtotal:</strong></div>
+                  <div class="col-md-4 text-end">₡${subtotal.toFixed(2)}</div>
+                </div>
+                <div class="row">
+                  <div class="col-md-8 text-end"><strong>IVA (13%):</strong></div>
+                  <div class="col-md-4 text-end">₡${tax.toFixed(2)}</div>
+                </div>
+                <div class="row mt-2 pt-2 border-top">
+                  <div class="col-md-8 text-end"><h5>TOTAL:</h5></div>
+                  <div class="col-md-4 text-end"><h5>₡${total.toFixed(2)}</h5></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    });
+  </script>
+</body>
+</html>
